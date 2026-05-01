@@ -1,0 +1,535 @@
+import tkinter as tk
+from tkinter import messagebox, ttk
+from datetime import datetime
+import re
+
+class SmartBillingSystem:
+    def __init__(self, root):
+        self.root = root
+        self.root.title("Smart Billing System - AI Grocery Store")
+        self.root.geometry("950x750")
+        self.root.configure(bg='#f0f0f0')
+        
+        # Store Data
+        self.store_name = "SMART GROCERY STORE"
+        self.store_address = "123 AI Street, Tech City"
+        self.store_phone = "+92 123 4567890"
+        
+        # Product Database
+        self.products = {
+            "Tea": {"price": 50, "category": "Beverage"},
+            "Coffee": {"price": 80, "category": "Beverage"},
+            "Sandwich": {"price": 150, "category": "Food"},
+            "Burger": {"price": 200, "category": "Food"},
+            "Fries": {"price": 100, "category": "Snacks"},
+            "Juice": {"price": 120, "category": "Beverage"},
+            "Pizza Slice": {"price": 180, "category": "Food"},
+            "Ice Cream": {"price": 90, "category": "Dessert"},
+            "Cookie": {"price": 30, "category": "Snacks"},
+            "Water Bottle": {"price": 40, "category": "Beverage"}
+        }
+        
+        # AI-based recommendation rules
+        self.recommendations = {
+            "Tea": ["Cookie", "Sandwich"],
+            "Coffee": ["Cookie", "Burger"],
+            "Sandwich": ["Juice", "Fries"],
+            "Burger": ["Fries", "Juice"],
+            "Fries": ["Burger", "Sandwich"],
+            "Juice": ["Sandwich", "Cookie"],
+            "Pizza Slice": ["Juice", "Fries"],
+            "Ice Cream": ["Cookie"],
+            "Cookie": ["Tea", "Coffee"],
+            "Water Bottle": ["Sandwich", "Burger"]
+        }
+        
+        self.setup_ui()
+        
+    def setup_ui(self):
+        """Setup the complete user interface"""
+        
+        # Title Frame
+        title_frame = tk.Frame(self.root, bg='#2c3e50', height=80)
+        title_frame.pack(fill='x', padx=10, pady=5)
+        title_frame.pack_propagate(False)
+        
+        title_label = tk.Label(title_frame, text="🛒 SMART BILLING SYSTEM", 
+                               font=('Arial', 24, 'bold'), bg='#2c3e50', fg='white')
+        title_label.pack(pady=15)
+        
+        # Main Container
+        main_container = tk.Frame(self.root, bg='#f0f0f0')
+        main_container.pack(fill='both', expand=True, padx=10, pady=10)
+        
+        # Left Panel - Input Form
+        left_panel = tk.Frame(main_container, bg='white', relief='ridge', bd=2)
+        left_panel.pack(side='left', fill='both', expand=True, padx=(0, 5))
+        
+        # Right Panel - Receipt Display
+        right_panel = tk.Frame(main_container, bg='white', relief='ridge', bd=2)
+        right_panel.pack(side='right', fill='both', expand=True, padx=(5, 0))
+        
+        # ==================== LEFT PANEL CONTENT ====================
+        
+        # Customer Information Section
+        customer_frame = tk.LabelFrame(left_panel, text="👤 Customer Information", 
+                                       font=('Arial', 12, 'bold'), bg='white', padx=10, pady=10)
+        customer_frame.pack(fill='x', padx=10, pady=10)
+        
+        # Customer Name (Alphabets only)
+        tk.Label(customer_frame, text="Customer Name *:", font=('Arial', 10), bg='white').grid(row=0, column=0, sticky='w', pady=5)
+        self.customer_name = tk.Entry(customer_frame, font=('Arial', 10), width=30)
+        self.customer_name.grid(row=0, column=1, pady=5, padx=5)
+        
+        # Contact Number (Numeric only)
+        tk.Label(customer_frame, text="Contact Number *:", font=('Arial', 10), bg='white').grid(row=1, column=0, sticky='w', pady=5)
+        self.contact_no = tk.Entry(customer_frame, font=('Arial', 10), width=30)
+        self.contact_no.grid(row=1, column=1, pady=5, padx=5)
+        
+        # Item Selection Section
+        item_frame = tk.LabelFrame(left_panel, text="🛍️ Item Details", 
+                                   font=('Arial', 12, 'bold'), bg='white', padx=10, pady=10)
+        item_frame.pack(fill='x', padx=10, pady=10)
+        
+        # Select Item (Dropdown)
+        tk.Label(item_frame, text="Select Item *:", font=('Arial', 10), bg='white').grid(row=0, column=0, sticky='w', pady=5)
+        self.selected_item = tk.StringVar()
+        self.item_dropdown = ttk.Combobox(item_frame, textvariable=self.selected_item, 
+                                          values=list(self.products.keys()), width=27, state='readonly')
+        self.item_dropdown.grid(row=0, column=1, pady=5, padx=5)
+        self.item_dropdown.bind('<<ComboboxSelected>>', self.on_item_selected)
+        
+        # Item Price (Numeric)
+        tk.Label(item_frame, text="Price (Rs.) *:", font=('Arial', 10), bg='white').grid(row=1, column=0, sticky='w', pady=5)
+        self.price = tk.Entry(item_frame, font=('Arial', 10), width=30)
+        self.price.grid(row=1, column=1, pady=5, padx=5)
+        
+        # Quantity (Numeric Integer)
+        tk.Label(item_frame, text="Quantity *:", font=('Arial', 10), bg='white').grid(row=2, column=0, sticky='w', pady=5)
+        self.quantity = tk.Entry(item_frame, font=('Arial', 10), width=30)
+        self.quantity.grid(row=2, column=1, pady=5, padx=5)
+        self.quantity.bind('<KeyRelease>', self.on_quantity_change)
+        
+        # AI Recommendation Label
+        self.recommendation_label = tk.Label(item_frame, text="", font=('Arial', 9, 'italic'), 
+                                             bg='#fff3cd', fg='#856404', wraplength=250)
+        self.recommendation_label.grid(row=3, column=0, columnspan=2, pady=5, sticky='w')
+        
+        # Discount Section
+        discount_frame = tk.LabelFrame(left_panel, text="💰 Discount Information", 
+                                       font=('Arial', 12, 'bold'), bg='white', padx=10, pady=10)
+        discount_frame.pack(fill='x', padx=10, pady=10)
+        
+        # Discount Type
+        tk.Label(discount_frame, text="Discount Type:", font=('Arial', 10), bg='white').grid(row=0, column=0, sticky='w', pady=5)
+        self.discount_type = tk.StringVar(value="None")
+        discount_options = ["None", "Percentage (%)", "Fixed Amount (Rs.)"]
+        self.discount_combo = ttk.Combobox(discount_frame, textvariable=self.discount_type, 
+                                           values=discount_options, width=27, state='readonly')
+        self.discount_combo.grid(row=0, column=1, pady=5, padx=5)
+        self.discount_combo.bind('<<ComboboxSelected>>', self.on_discount_type_change)
+        
+        # Discount Value (Numeric)
+        tk.Label(discount_frame, text="Discount Value:", font=('Arial', 10), bg='white').grid(row=1, column=0, sticky='w', pady=5)
+        self.discount_value = tk.Entry(discount_frame, font=('Arial', 10), width=30, state='disabled')
+        self.discount_value.grid(row=1, column=1, pady=5, padx=5)
+        
+        # AI Applied Discount Label
+        self.ai_discount_label = tk.Label(discount_frame, text="", font=('Arial', 9, 'italic'), 
+                                         bg='#d4edda', fg='#155724', wraplength=250)
+        self.ai_discount_label.grid(row=2, column=0, columnspan=2, pady=5, sticky='w')
+        
+        # Button Frame
+        button_frame = tk.Frame(left_panel, bg='white')
+        button_frame.pack(fill='x', padx=10, pady=20)
+        
+        # Buttons
+        tk.Button(button_frame, text="🔄 Generate Bill", command=self.generate_bill,
+                 bg='#28a745', fg='white', font=('Arial', 11, 'bold'), padx=20, pady=5).pack(side='left', padx=5)
+        tk.Button(button_frame, text="🗑️ Clear All", command=self.clear_all,
+                 bg='#ffc107', fg='black', font=('Arial', 11, 'bold'), padx=20, pady=5).pack(side='left', padx=5)
+        tk.Button(button_frame, text="🚪 Exit", command=self.exit_app,
+                 bg='#dc3545', fg='white', font=('Arial', 11, 'bold'), padx=20, pady=5).pack(side='left', padx=5)
+        
+        # Right Panel - Receipt Display
+        receipt_header = tk.Label(right_panel, text="📄 BILL RECEIPT", 
+                                 font=('Arial', 14, 'bold'), bg='#2c3e50', fg='white', pady=10)
+        receipt_header.pack(fill='x')
+        
+        # Receipt Text Widget
+        receipt_frame = tk.Frame(right_panel, bg='white')
+        receipt_frame.pack(fill='both', expand=True, padx=10, pady=10)
+        
+        scrollbar = tk.Scrollbar(receipt_frame)
+        scrollbar.pack(side='right', fill='y')
+        
+        self.receipt_text = tk.Text(receipt_frame, font=('Courier', 10), height=35, width=50,
+                                    yscrollcommand=scrollbar.set, wrap='word')
+        self.receipt_text.pack(side='left', fill='both', expand=True)
+        scrollbar.config(command=self.receipt_text.yview)
+        
+        # Initialize receipt with empty display
+        self.display_receipt("")
+        
+        # Status Bar
+        self.status_bar = tk.Label(self.root, text="✅ Ready | Smart AI Billing System Active", 
+                                   bd=1, relief='sunken', anchor='w', font=('Arial', 9), bg='#e9ecef')
+        self.status_bar.pack(side='bottom', fill='x')
+        
+    def on_item_selected(self, event):
+        """Auto-fill price when item is selected"""
+        item = self.selected_item.get()
+        if item in self.products:
+            self.price.delete(0, tk.END)
+            self.price.insert(0, str(self.products[item]["price"]))
+            self.show_recommendation(item)
+            
+    def on_quantity_change(self, event):
+        """Check for bulk discount when quantity changes"""
+        try:
+            qty_text = self.quantity.get()
+            if qty_text:
+                qty = int(qty_text)
+                if qty >= 10:
+                    self.ai_discount_label.config(text=f"🤖 AI Suggestion: {qty} items - 10% bulk discount available!")
+                elif qty >= 5:
+                    self.ai_discount_label.config(text=f"🤖 AI Suggestion: {qty} items - 5% bulk discount available!")
+                else:
+                    self.ai_discount_label.config(text="")
+            else:
+                self.ai_discount_label.config(text="")
+        except ValueError:
+            self.ai_discount_label.config(text="⚠️ Please enter a valid quantity number")
+            
+    def on_discount_type_change(self, event):
+        """Enable/disable discount value entry based on discount type"""
+        if self.discount_type.get() != "None":
+            self.discount_value.config(state='normal')
+            self.discount_value.delete(0, tk.END)
+        else:
+            self.discount_value.config(state='disabled')
+            self.discount_value.delete(0, tk.END)
+            
+    def show_recommendation(self, item):
+        """Show AI-based item recommendations"""
+        if item in self.recommendations:
+            rec_items = self.recommendations[item]
+            rec_text = f"🤖 AI Suggestion: Customers also bought {', '.join(rec_items)}"
+            self.recommendation_label.config(text=rec_text)
+        else:
+            self.recommendation_label.config(text="")
+            
+    def validate_name(self, name):
+        """Validate that name contains only alphabets and spaces"""
+        if not name:
+            return False, "Customer name is required!"
+        # Allow alphabets, spaces, and dots (for Mr./Ms.)
+        if not re.match(r'^[A-Za-z\s\.]+$', name):
+            return False, "Customer name should contain only alphabets and spaces!"
+        if len(name) < 2:
+            return False, "Customer name must be at least 2 characters!"
+        if len(name) > 50:
+            return False, "Customer name cannot exceed 50 characters!"
+        return True, ""
+        
+    def validate_contact(self, contact):
+        """Validate contact number - should be numeric and proper length"""
+        if not contact:
+            return False, "Contact number is required!"
+        # Remove any spaces
+        contact = contact.replace(' ', '')
+        # Check if all digits
+        if not contact.isdigit():
+            return False, "Contact number should contain only digits (0-9)!"
+        # Check length (Pakistan mobile numbers are 10-11 digits, landline 8-9)
+        if len(contact) < 8:
+            return False, "Contact number must be at least 8 digits!"
+        if len(contact) > 15:
+            return False, "Contact number cannot exceed 15 digits!"
+        # Optional: Check if starts with valid prefix
+        if len(contact) >= 10 and not contact.startswith(('03', '021', '042', '051')):
+            # Warning but not error - just a suggestion
+            pass
+        return True, ""
+        
+    def validate_price(self, price_str):
+        """Validate price - positive number with 2 decimal places max"""
+        if not price_str:
+            return False, "Price is required!"
+        try:
+            price = float(price_str)
+            if price <= 0:
+                return False, "Price must be greater than 0!"
+            if price > 100000:
+                return False, "Price seems too high! Maximum allowed is Rs. 100,000!"
+            # Check for more than 2 decimal places
+            if len(price_str.split('.')[-1]) > 2 if '.' in price_str else False:
+                return False, "Price can have maximum 2 decimal places!"
+            return True, ""
+        except ValueError:
+            return False, "Invalid price! Please enter a valid number!"
+            
+    def validate_quantity(self, qty_str):
+        """Validate quantity - positive integer"""
+        if not qty_str:
+            return False, "Quantity is required!"
+        try:
+            qty = int(qty_str)
+            if qty <= 0:
+                return False, "Quantity must be greater than 0!"
+            if qty > 1000:
+                return False, "Quantity cannot exceed 1000 items!"
+            return True, ""
+        except ValueError:
+            return False, "Invalid quantity! Please enter a whole number!"
+            
+    def validate_discount(self, discount_type, discount_str, subtotal):
+        """Validate discount value"""
+        if discount_type == "None":
+            return True, "", 0
+            
+        if not discount_str:
+            return False, "Please enter discount value!", 0
+            
+        try:
+            discount_val = float(discount_str)
+            if discount_val < 0:
+                return False, "Discount cannot be negative!", 0
+                
+            if discount_type == "Percentage (%)":
+                if discount_val > 100:
+                    return False, "Percentage discount cannot exceed 100%!", 0
+                discount_amount = (subtotal * discount_val) / 100
+            else:  # Fixed Amount
+                if discount_val > subtotal:
+                    return False, f"Fixed discount cannot exceed subtotal (Rs. {subtotal:.2f})!", 0
+                discount_amount = discount_val
+                
+            return True, "", discount_amount
+            
+        except ValueError:
+            return False, "Invalid discount value! Please enter a valid number!", 0
+            
+    def validate_item_selection(self, item):
+        """Validate that an item is selected"""
+        if not item:
+            return False, "Please select an item from the dropdown!"
+        if item not in self.products:
+            return False, "Invalid item selected!"
+        return True, ""
+        
+    def validate_inputs(self):
+        """Validate all input fields comprehensively"""
+        
+        # Validate Customer Name
+        name = self.customer_name.get().strip()
+        valid, msg = self.validate_name(name)
+        if not valid:
+            messagebox.showerror("Validation Error - Customer Name", msg)
+            self.customer_name.focus()
+            return False
+            
+        # Validate Contact Number
+        contact = self.contact_no.get().strip()
+        valid, msg = self.validate_contact(contact)
+        if not valid:
+            messagebox.showerror("Validation Error - Contact Number", msg)
+            self.contact_no.focus()
+            return False
+            
+        # Validate Item Selection
+        item = self.selected_item.get()
+        valid, msg = self.validate_item_selection(item)
+        if not valid:
+            messagebox.showerror("Validation Error - Item Selection", msg)
+            self.item_dropdown.focus()
+            return False
+            
+        # Validate Price
+        price_str = self.price.get().strip()
+        valid, msg = self.validate_price(price_str)
+        if not valid:
+            messagebox.showerror("Validation Error - Price", msg)
+            self.price.delete(0, tk.END)
+            self.price.focus()
+            return False
+            
+        # Validate Quantity
+        qty_str = self.quantity.get().strip()
+        valid, msg = self.validate_quantity(qty_str)
+        if not valid:
+            messagebox.showerror("Validation Error - Quantity", msg)
+            self.quantity.delete(0, tk.END)
+            self.quantity.focus()
+            return False
+            
+        # Store validated values for later use
+        self.validated_data = {
+            'name': name,
+            'contact': contact,
+            'item': item,
+            'price': float(price_str),
+            'qty': int(qty_str)
+        }
+        
+        return True
+        
+    def calculate_discount(self, subtotal):
+        """Calculate discount using AI-based rules and manual input"""
+        discount_amount = 0
+        discount_applied = []
+        
+        # AI Rule 1: Bulk discount based on quantity
+        qty = self.validated_data['qty']
+        if qty >= 10:
+            bulk_discount = subtotal * 0.10
+            discount_amount += bulk_discount
+            discount_applied.append(f"10% Bulk Discount (Saved: Rs. {bulk_discount:.2f})")
+        elif qty >= 5:
+            bulk_discount = subtotal * 0.05
+            discount_amount += bulk_discount
+            discount_applied.append(f"5% Bulk Discount (Saved: Rs. {bulk_discount:.2f})")
+            
+        # AI Rule 2: Customer loyalty discount (if name contains regular patterns)
+        customer_name = self.validated_data['name'].lower()
+        if 'regular' in customer_name or 'premium' in customer_name or 'vip' in customer_name:
+            loyalty_discount = subtotal * 0.05
+            discount_amount += loyalty_discount
+            discount_applied.append(f"5% Loyalty Customer Discount (Saved: Rs. {loyalty_discount:.2f})")
+            
+        # Manual discount
+        discount_type = self.discount_type.get()
+        if discount_type != "None":
+            discount_str = self.discount_value.get().strip()
+            if discount_str:
+                try:
+                    discount_val = float(discount_str)
+                    if discount_type == "Percentage (%)":
+                        manual_discount = subtotal * (discount_val / 100)
+                        discount_applied.append(f"{discount_val}% Manual Discount (Saved: Rs. {manual_discount:.2f})")
+                    else:  # Fixed Amount
+                        manual_discount = discount_val
+                        discount_applied.append(f"Rs. {discount_val} Fixed Discount")
+                    discount_amount += manual_discount
+                except:
+                    pass
+                    
+        # Cap discount at subtotal
+        discount_amount = min(discount_amount, subtotal)
+        
+        return discount_amount, discount_applied
+        
+    def generate_bill(self):
+        """Generate complete bill with calculations"""
+        if not self.validate_inputs():
+            return
+            
+        # Get validated values
+        name = self.validated_data['name']
+        contact = self.validated_data['contact']
+        item = self.validated_data['item']
+        price = self.validated_data['price']
+        qty = self.validated_data['qty']
+        
+        # Calculate
+        subtotal = price * qty
+        discount_amount, discount_applied = self.calculate_discount(subtotal)
+        tax_rate = 0.05  # 5% GST
+        tax_amount = (subtotal - discount_amount) * tax_rate
+        total = subtotal - discount_amount + tax_amount
+        
+        # Generate receipt
+        receipt = self.generate_receipt(name, contact, item, price, qty, 
+                                       subtotal, discount_amount, discount_applied, 
+                                       tax_amount, total)
+        self.display_receipt(receipt)
+        
+        # Update status
+        status_msg = f"✅ Bill generated for {name} | Total: Rs. {total:.2f}"
+        self.update_status(status_msg)
+        
+    def generate_receipt(self, name, contact, item, price, qty, subtotal, discount, 
+                        discount_applied, tax, total):
+        """Generate formatted receipt"""
+        receipt = []
+        receipt.append("=" * 55)
+        receipt.append(f"{self.store_name:^55}")
+        receipt.append(f"{self.store_address:^55}")
+        receipt.append(f"Tel: {self.store_phone:^49}")
+        receipt.append("=" * 55)
+        receipt.append(f"Date: {datetime.now().strftime('%Y-%m-%d %H:%M:%S'):^55}")
+        receipt.append("-" * 55)
+        receipt.append(f"Customer: {name}")
+        receipt.append(f"Contact: {contact}")
+        receipt.append("-" * 55)
+        receipt.append(f"Item: {item}")
+        receipt.append(f"Price: Rs. {price:>8,.2f}  x  {qty}")
+        receipt.append("-" * 55)
+        receipt.append(f"{'Subtotal':<35} Rs. {subtotal:>16,.2f}")
+        
+        if discount > 0:
+            receipt.append(f"{'Discount':<35} Rs. {discount:>16,.2f}")
+            receipt.append(f"{'Applied Discounts:':<35}")
+            for disc in discount_applied:
+                receipt.append(f"  • {disc:<33}")
+        
+        receipt.append(f"{'GST (5%)':<35} Rs. {tax:>16,.2f}")
+        receipt.append("=" * 55)
+        receipt.append(f"{'TOTAL AMOUNT':<35} Rs. {total:>16,.2f}")
+        receipt.append("=" * 55)
+        receipt.append("\n🤖 AI Benefits Applied:")
+        if discount > 0:
+            receipt.append("✓ Smart discounts automatically calculated")
+            if len(discount_applied) > 0:
+                for disc in discount_applied:
+                    receipt.append(f"  • {disc}")
+        else:
+            receipt.append("  No discounts applied this time")
+        receipt.append("\n💡 Smart Shopping Tips:")
+        receipt.append("  • Buy 5+ items for 5% discount")
+        receipt.append("  • Buy 10+ items for 10% discount")
+        receipt.append("  • Register as Regular customer for 5% discount")
+        receipt.append("\n" + "=" * 55)
+        receipt.append(f"{'THANK YOU! VISIT AGAIN':^55}")
+        receipt.append(f"{'Have a great day!':^55}")
+        receipt.append("=" * 55)
+        
+        return "\n".join(receipt)
+        
+    def display_receipt(self, receipt_text):
+        """Display receipt in text widget"""
+        self.receipt_text.config(state='normal')
+        self.receipt_text.delete(1.0, tk.END)
+        self.receipt_text.insert(1.0, receipt_text)
+        self.receipt_text.config(state='disabled')
+        
+    def clear_all(self):
+        """Clear all input fields and reset form"""
+        self.customer_name.delete(0, tk.END)
+        self.contact_no.delete(0, tk.END)
+        self.selected_item.set('')
+        self.price.delete(0, tk.END)
+        self.quantity.delete(0, tk.END)
+        self.discount_type.set("None")
+        self.discount_value.config(state='disabled')
+        self.discount_value.delete(0, tk.END)
+        self.recommendation_label.config(text="")
+        self.ai_discount_label.config(text="")
+        self.display_receipt("")
+        self.update_status("🗑️ All fields cleared")
+        self.customer_name.focus()
+        
+    def exit_app(self):
+        """Exit application with confirmation"""
+        if messagebox.askyesno("Exit", "Are you sure you want to exit the Smart Billing System?"):
+            self.root.destroy()
+            
+    def update_status(self, message):
+        """Update status bar message"""
+        self.status_bar.config(text=f"📌 {message}")
+
+# Main execution
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = SmartBillingSystem(root)
+    root.mainloop()
