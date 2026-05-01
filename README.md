@@ -33,6 +33,3 @@ Enhances a basic billing system by adding AI-based features like bulk discounts,
 
 ---
 
-## 📦 Installation
-```bash
-python smart_billing_system.py
